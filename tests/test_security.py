@@ -13,8 +13,8 @@ from app.core.security import (
 
 
 def test_password_hash_roundtrip() -> None:
-    password_hash = hash_password("Secreto123!")  # noqa: S105
-    assert password_hash != "Secreto123!"
+    password_hash = hash_password("Secreto123!")
+    assert password_hash != "Secreto123!"  # noqa: S105
     assert verify_password("Secreto123!", password_hash)
     assert not verify_password("otra-clave", password_hash)
 

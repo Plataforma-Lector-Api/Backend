@@ -39,3 +39,8 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Local relational databases
+*.db
+*.db-shm
+*.db-wal

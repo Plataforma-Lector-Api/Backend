@@ -7,6 +7,9 @@ from app.api.v1.endpoints import (
     auth,
     collections,
     contents,
+    inventory,
+    loans,
+    notifications,
     queries,
     reviews,
     stats,
@@ -19,6 +22,9 @@ api_router.include_router(users.router)
 api_router.include_router(contents.router)
 api_router.include_router(collections.router)
 api_router.include_router(reviews.router)
+api_router.include_router(loans.router)
+api_router.include_router(notifications.router)
+api_router.include_router(inventory.router)
 api_router.include_router(stats.router)
 api_router.include_router(admin.router)
 api_router.include_router(queries.router)

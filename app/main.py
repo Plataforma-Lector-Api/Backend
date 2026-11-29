@@ -17,7 +17,9 @@ from app.api.v1.router import api_router
 from app.core.config import settings
 from app.core.database import database, get_db
 from app.core.exceptions import AppError
+from app.core.postgres import close_sql, init_sql, ping_sql
 from app.core.rate_limit import limiter
+from app.scripts.backfill_users import backfill_users_from_mongo
 from app.scripts.indexes import ensure_indexes
 
 logging.basicConfig(
@@ -30,22 +32,39 @@ logger = logging.getLogger("lector")
 @asynccontextmanager
 async def lifespan(app: FastAPI):  # noqa: ARG001
     await database.connect()
-    await ensure_indexes(database.db)
-    logger.info("MongoDB conectado a la base de datos '%s'", settings.mongo_db)
-    yield
-    await database.disconnect()
-    logger.info("MongoDB desconectado")
+    try:
+        await ensure_indexes(database.db)
+        logger.info("MongoDB conectado a la base de datos '%s'", settings.mongo_db)
+
+        await init_sql()
+        migrated = await backfill_users_from_mongo(database.db)
+        if migrated:
+            logger.info("Usuarios migrados de MongoDB a PostgreSQL: %s", migrated)
+        logger.info("Base de datos relacional lista")
+
+        yield
+    finally:
+        await close_sql()
+        await database.disconnect()
+        logger.info("Conexiones cerradas")
 
 
 DESCRIPTION = """
 ## Lector+ API
 
-API REST para una plataforma de lectura construida con **FastAPI + MongoDB Atlas**.
+API REST para una plataforma de lectura construida con **FastAPI**, **PostgreSQL**
+y **MongoDB Atlas**.
+
+### Bases de datos
+- **PostgreSQL / Neon:** cuentas, autenticación, préstamos, inventario y notificaciones.
+- **MongoDB Atlas:** catálogo, reseñas, progreso de lectura y colecciones.
 
 ### Autenticación
 1. Usa `POST /api/v1/auth/login` con las credenciales de demostración.
-2. Copia el `access_token`.
-3. Pulsa **Authorize** en Swagger y pega el token.
+2. El servidor responde solo con el usuario y deja los tokens en cookies
+   **HttpOnly**. El navegador nunca recibe el token en el cuerpo ni en
+   `localStorage`.
+3. Para clientes externos también se acepta `Authorization: Bearer <token>`.
 
 Credenciales semilla:
 - **Admin:** `admin@lector.com` / `Admin123!`
@@ -56,11 +75,26 @@ Están agrupadas bajo el tag **Consultas MongoDB** y documentadas también en
 `GET /api/v1/queries`. Incluyen búsqueda full-text, filtros con `$facet`,
 agregaciones con `$group`/`$avg`, `$lookup`, `$unwind`, recomendaciones con
 `$setIntersection` y un dashboard con `$dateToString`.
+
+### Consultas SQL
+`GET /api/v1/queries/sql` lista las consultas parametrizadas y
+`GET /api/v1/queries/sql/{name}` las ejecuta (solo administradores).
 """
 
 
 class RequestIDMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
+        # Cross-site cookies require an explicit origin check on state-changing requests.
+        origin = request.headers.get("origin")
+        if (
+            request.method not in {"GET", "HEAD", "OPTIONS"}
+            and origin is not None
+            and origin not in settings.cors_origin_list
+        ):
+            return JSONResponse(
+                status_code=403,
+                content={"error": {"code": "INVALID_ORIGIN", "message": "Origen no permitido"}},
+            )
         request_id = request.headers.get("X-Request-ID", uuid.uuid4().hex[:12])
         request.state.request_id = request_id
         started = time.perf_counter()
@@ -88,14 +122,17 @@ app = FastAPI(
     contact={"name": "Plataforma Lector API", "url": "https://github.com/Plataforma-Lector-Api"},
     license_info={"name": "MIT"},
     openapi_tags=[
-        {"name": "Auth", "description": "Registro, login, refresh y logout."},
+        {"name": "Auth", "description": "Registro, login, refresh y logout con cookies HttpOnly."},
         {"name": "Users", "description": "Perfil y progreso de lectura."},
         {"name": "Contents", "description": "Catálogo, búsqueda y CRUD de contenidos."},
         {"name": "Collections", "description": "Biblioteca personal y recomendaciones."},
         {"name": "Reviews", "description": "Reseñas y calificaciones."},
+        {"name": "Loans", "description": "Préstamos, devoluciones y disponibilidad."},
+        {"name": "Notifications", "description": "Notificaciones del usuario."},
+        {"name": "Inventory", "description": "Ejemplares y stock (administradores)."},
         {"name": "Stats", "description": "Estadísticas del catálogo."},
         {"name": "Admin", "description": "Panel administrativo y gestión de usuarios."},
-        {"name": "Files", "description": "Subida y lectura de PDFs almacenados en GridFS."},
+        {"name": "Files", "description": "Archivos PDF/EPUB en Cloudflare R2 o GridFS."},
         {
             "name": "Consultas MongoDB",
             "description": (
@@ -103,6 +140,7 @@ app = FastAPI(
                 "lookup, recomendaciones y dashboard."
             ),
         },
+        {"name": "Consultas SQL", "description": "Consultas parametrizadas sobre PostgreSQL."},
         {"name": "Health", "description": "Health checks para Render y UptimeRobot."},
     ],
 )
@@ -203,10 +241,15 @@ async def health():
     return {"status": "ok", "environment": settings.env}
 
 
-@app.get("/ready", tags=["Health"], summary="Readiness probe (MongoDB)")
+@app.get("/ready", tags=["Health"], summary="Readiness probe (MongoDB + SQL)")
 async def ready(db=Depends(get_db)):
     await db.command("ping")
-    return {"status": "ready", "database": settings.mongo_db}
+    await ping_sql()
+    return {
+        "status": "ready",
+        "mongodb": settings.mongo_db,
+        "sql": "sqlite" if settings.database_url_is_sqlite else "postgresql",
+    }
 
 
 app.include_router(api_router, prefix=settings.api_v1_prefix)

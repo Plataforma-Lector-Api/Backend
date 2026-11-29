@@ -13,6 +13,7 @@ from app.repositories.progress import ProgressRepository
 from app.repositories.reviews import ReviewRepository
 from app.schemas.content import ContentCreate, ContentUpdate
 from app.services.decorators import decorate_content, decorate_many
+from app.services.r2 import R2Storage
 from app.utils.serializers import to_object_id
 
 
@@ -145,7 +146,11 @@ class ContentService:
                 "rating_avg": 0.0,
                 "rating_count": 0,
                 "file_id": None,
+                "r2_key": None,
                 "file_type": None,
+                "file_name": None,
+                "file_size": None,
+                "content_type": None,
                 "created_by": to_object_id(user_id),
                 "created_at": now,
                 "updated_at": now,
@@ -179,6 +184,11 @@ class ContentService:
             try:
                 bucket = AsyncGridFSBucket(self.db, bucket_name="pdfs")
                 await bucket.delete(document["file_id"])
+            except Exception:
+                pass
+        if document.get("r2_key"):
+            try:
+                await R2Storage().delete(str(document["r2_key"]))
             except Exception:
                 pass
 

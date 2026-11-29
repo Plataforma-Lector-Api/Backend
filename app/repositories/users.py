@@ -24,6 +24,18 @@ class UserRepository:
             raise AppError(409, "EMAIL_EXISTS", "El correo ya está registrado") from exc
         return str(result.inserted_id)
 
+    async def upsert_mirror(self, document: dict[str, Any]) -> None:
+        """Mantiene el documento de Mongo para perfiles y referencias históricas.
+
+        PostgreSQL sigue siendo la fuente de verdad de credenciales, rol y estado.
+        """
+        payload = {key: value for key, value in document.items() if key != "id"}
+        await self.collection.update_one(
+            {"_id": to_object_id(document["id"])},
+            {"$set": payload},
+            upsert=True,
+        )
+
     async def find_by_email(self, email: str) -> dict[str, Any] | None:
         return await self.collection.find_one({"email": email.lower().strip()})
 

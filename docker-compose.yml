@@ -13,6 +13,24 @@ services:
       timeout: 5s
       retries: 5
 
+  postgres:
+    image: postgres:16-alpine
+    container_name: lector-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: lector
+      POSTGRES_PASSWORD: lector
+      POSTGRES_DB: lector
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lector -d lector"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   api:
     build: .
     container_name: lector-api
@@ -20,15 +38,22 @@ services:
     depends_on:
       mongo:
         condition: service_healthy
+      postgres:
+        condition: service_healthy
     ports:
       - "8000:8000"
     environment:
       ENV: production
       MONGO_URI: mongodb://mongo:27017
       MONGO_DB: lector_plus
+      DATABASE_URL: postgresql+asyncpg://lector:lector@postgres:5432/lector
+      AUTO_CREATE_SQL: "true"
       JWT_SECRET: cambia-este-secreto-en-produccion
+      COOKIE_SECURE: "false"
+      COOKIE_SAMESITE: lax
       CORS_ORIGINS: http://localhost:5173
       RATE_LIMIT_ENABLED: "true"
 
 volumes:
   mongo_data:
+  postgres_data:
