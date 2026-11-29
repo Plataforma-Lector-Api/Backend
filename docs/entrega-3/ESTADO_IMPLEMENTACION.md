@@ -11,12 +11,12 @@ un rediseño ni sustituye la pauta del curso.
 | CRUD backend en SQL | Ejemplares: crear, listar, editar y baja lógica | Smoke test aprobado, incluidos errores 409; falta evidencia para video |
 | CRUD backend en NoSQL | Contenidos, reseñas y colecciones existentes | CRUD real de contenidos aprobado; falta evidencia para video |
 | Registro y autenticación | Socios SQL, JWT contrastado con SQL, cookies HttpOnly | Registro, login y refresh aprobados en backend; proxy Vercel responde correctamente |
-| Inventario/stock | Ejemplares y disponibilidad, bloqueo en PostgreSQL | Prueba de concurrencia real y CRUD desde UI |
-| Préstamos | Solicitud, límite por socio, devolución e historial | Solicitud, duplicado 409, historial y devolución aprobados en API real; revisar recorrido UI |
-| Notificaciones | Creación/devolución, lista y marcas de lectura | Contador, lista y lectura aprobados en API real; revisar campana UI |
+| Inventario/stock | Ejemplares y disponibilidad, bloqueo en PostgreSQL | CRUD visual aprobado; dos solicitudes simultáneas del mismo socio: un 201 y un 409 |
+| Préstamos | Solicitud, límite por socio, devolución e historial | API real y recorrido UI de solicitud y devolución aprobados |
+| Notificaciones | Creación/devolución, lista y marcas de lectura | API aprobada; campana UI mostró los dos eventos de préstamo/devolución |
 | Consultas SQL | Seis consultas con parámetros enlazados | Las seis consultas aprobaron con PostgreSQL real |
-| Servicio cloud adicional | Adaptador R2, privado y con streaming por API | No activado: requiere suscripción con posibles excedentes |
-| Despliegue completo | Render + Vercel + Atlas + Neon | Backend publicado y proxy verificado; recorrido UI y servicio adicional pendientes |
+| Servicio cloud adicional | UptimeRobot gratuito elegido por el usuario para monitorizar `/ready` | Pendiente iniciar sesión, crear monitor y verificar primer chequeo; R2 no se activará |
+| Despliegue completo | Render + Vercel + Atlas + Neon | Backend, proxy y recorrido UI verificados; servicio adicional pendiente |
 | Git y aportes | Aportes de Byron integrados por PR #2; cinco commits backend y PR #3 integrados | Historial conservado sin alterar autores; integración frontend en PR #3 y #4 |
 | Video | Se mantiene pendiente por decisión del usuario | 10–15 min, CRUD real sin cortes y participación de todos |
 
@@ -41,6 +41,8 @@ un rediseño ni sustituye la pauta del curso.
 - Vercel: el frontend incluye proxy `/api/*` al backend; debe usarse
   `VITE_API_URL=/api/v1`. No guardar secretos en variables `VITE_*`.
 - R2: no se activó la suscripción; no debe marcarse como integrado en producción.
+- Servicio adicional elegido: UptimeRobot gratuito, sin sustituir GridFS.
+  Configuración pendiente de acceso a la cuenta; ver [MONITOREO.md](MONITOREO.md).
 
 ## Evidencia reproducible de API en producción
 
@@ -62,8 +64,17 @@ Recorrido visual verificado en el frontend público: login lector, sesión
 conservada al recargar, `/mis-prestamos`, `/notificaciones` y lectura real del PDF
 «Cien años de soledad» (canvas renderizado, 6 páginas). El navegador no tiene
 tokens en localStorage y `document.cookie` no expone la cookie de acceso.
-La edición de inventario se incorporó después por PR #4; su validación visual
-final sigue pendiente.
+Validación visual administrativa: creación y edición de `UI-E3-CIERRE-01`,
+solicitud del préstamo desde el detalle, devolución desde Mis préstamos,
+campana con dos avisos y baja del ejemplar. Se comprobó el estado final
+`retired`; un timeout al buscar el toast no representó una falla de la baja.
+
+La prueba real adicional de concurrencia envió dos solicitudes del mismo socio:
+exactamente una respondió 201 y la otra 409. No es una prueba de carga ni cubre
+todos los intercalados de diferentes usuarios.
+
+Informe incremental: [INFORME_ENTREGA_3.md](INFORME_ENTREGA_3.md), con requerimientos,
+diagramas, modelos, documentación de API y pendientes explícitos.
 
 ## Rúbrica revisada
 
