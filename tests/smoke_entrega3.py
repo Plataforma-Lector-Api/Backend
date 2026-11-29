@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import secrets
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
 import httpx
@@ -107,7 +108,16 @@ def main(base: str) -> None:
             check(reader.post("/api/v1/auth/login", json={"email": email, "password": password}))
             check(reader.get("/api/v1/auth/me"))
             check(reader.post("/api/v1/auth/refresh"))
-            loan = check(reader.post("/api/v1/loans", json={"content_id": content_id}), 201)
+            with ThreadPoolExecutor(max_workers=2) as workers:
+                responses = list(
+                    workers.map(
+                        lambda _: reader.post("/api/v1/loans", json={"content_id": content_id}),
+                        range(2),
+                    )
+                )
+            assert sorted(r.status_code for r in responses) == [201, 409]
+            loan = check(next(r for r in responses if r.status_code == 201), 201)
+            print("OK concurrencia PostgreSQL: dos solicitudes, un solo prestamo")
             loan_id = loan["id"]
             check(reader.post("/api/v1/loans", json={"content_id": content_id}), 409)
             check(admin.delete(f"/api/v1/admin/inventory/{copy_id}"), 409)

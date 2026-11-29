@@ -146,6 +146,10 @@ async def login(client: AsyncClient, email: str, password: str) -> dict:
 async def test_health_and_openapi(client: AsyncClient) -> None:
     assert (await client.get("/health")).json()["status"] == "ok"
     assert (await client.get("/ready")).status_code == 200
+    for path in ("/health", "/ready"):
+        response = await client.head(path)
+        assert response.status_code == 200
+        assert response.content == b""
     openapi = (await client.get("/openapi.json")).json()
     assert "paths" in openapi
     assert "/api/v1/contents" in openapi["paths"]
