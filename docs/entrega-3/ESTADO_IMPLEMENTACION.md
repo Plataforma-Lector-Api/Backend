@@ -7,17 +7,17 @@ un rediseño ni sustituye la pauta del curso.
 
 | Requisito | Implementación | Validación pendiente |
 |---|---|---|
-| API con SQL y NoSQL | FastAPI, PostgreSQL/Neon y MongoDB Atlas | Ejecutar peticiones en producción y verificar ambas BD |
-| CRUD backend en SQL | Ejemplares: crear, listar, editar y baja lógica | Demostrar cambios en Neon y caso de error |
-| CRUD backend en NoSQL | Contenidos, reseñas y colecciones existentes | Revalidar catálogo y CRUD en Atlas tras desplegar |
-| Registro y autenticación | Socios SQL, JWT contrastado con SQL, cookies HttpOnly | Login y refresh desde el dominio final del frontend |
+| API con SQL y NoSQL | FastAPI, PostgreSQL/Neon y MongoDB Atlas | Smoke test real de ambas BD aprobado |
+| CRUD backend en SQL | Ejemplares: crear, listar, editar y baja lógica | Smoke test aprobado, incluidos errores 409; falta evidencia para video |
+| CRUD backend en NoSQL | Contenidos, reseñas y colecciones existentes | CRUD real de contenidos aprobado; falta evidencia para video |
+| Registro y autenticación | Socios SQL, JWT contrastado con SQL, cookies HttpOnly | Registro, login y refresh aprobados en backend; proxy Vercel responde correctamente |
 | Inventario/stock | Ejemplares y disponibilidad, bloqueo en PostgreSQL | Prueba de concurrencia real y CRUD desde UI |
-| Préstamos | Solicitud, límite por socio, devolución e historial | Flujo desde frontend desplegado |
-| Notificaciones | Creación/devolución, lista y marcas de lectura | Campana y lectura en producción |
-| Consultas SQL | Seis consultas con parámetros enlazados | Ejecutar catálogo con PostgreSQL real |
+| Préstamos | Solicitud, límite por socio, devolución e historial | Solicitud, duplicado 409, historial y devolución aprobados en API real; revisar recorrido UI |
+| Notificaciones | Creación/devolución, lista y marcas de lectura | Contador, lista y lectura aprobados en API real; revisar campana UI |
+| Consultas SQL | Seis consultas con parámetros enlazados | Las seis consultas aprobaron con PostgreSQL real |
 | Servicio cloud adicional | Adaptador R2, privado y con streaming por API | No activado: requiere suscripción con posibles excedentes |
-| Despliegue completo | Render + Vercel + Atlas + Neon | Publicación y smoke test de extremo a extremo |
-| Git y aportes | Aportes de Byron integrados por PR #2; cambios backend en preparación | Registrar commits reales sin alterar autores ni reescribir historial |
+| Despliegue completo | Render + Vercel + Atlas + Neon | Backend publicado y proxy verificado; recorrido UI y servicio adicional pendientes |
+| Git y aportes | Aportes de Byron integrados por PR #2; cinco commits backend y PR #3 integrados | Historial conservado sin alterar autores; integración frontend en PR #3 y #4 |
 | Video | Se mantiene pendiente por decisión del usuario | 10–15 min, CRUD real sin cortes y participación de todos |
 
 ## Alcance real y límites
@@ -41,6 +41,29 @@ un rediseño ni sustituye la pauta del curso.
 - Vercel: el frontend incluye proxy `/api/*` al backend; debe usarse
   `VITE_API_URL=/api/v1`. No guardar secretos en variables `VITE_*`.
 - R2: no se activó la suscripción; no debe marcarse como integrado en producción.
+
+## Evidencia reproducible de API en producción
+
+Comando ejecutado: `python tests/smoke_entrega3.py https://lector-api-k2ak.onrender.com`.
+
+Resultado: readiness MongoDB + PostgreSQL, login sin tokens en respuesta, CRUD de
+contenidos e inventario, registro, refresh, préstamo, errores 409, devolución,
+notificaciones y las seis consultas SQL: **OK**.
+
+La prueba crea datos propios identificados como demo, elimina el contenido y da
+de baja su ejemplar y cuenta. Conserva el historial relacional por diseño. No
+borra ni modifica cuentas o contenidos anteriores a la ejecución.
+
+Prueba adicional del proxy de producción en Vercel: login 200 con cookies y
+`/auth/me`, `/loans/me`, `/notifications/unread-count` responden 200 usando la
+misma sesión HTTP.
+
+Recorrido visual verificado en el frontend público: login lector, sesión
+conservada al recargar, `/mis-prestamos`, `/notificaciones` y lectura real del PDF
+«Cien años de soledad» (canvas renderizado, 6 páginas). El navegador no tiene
+tokens en localStorage y `document.cookie` no expone la cookie de acceso.
+La edición de inventario se incorporó después por PR #4; su validación visual
+final sigue pendiente.
 
 ## Rúbrica revisada
 
