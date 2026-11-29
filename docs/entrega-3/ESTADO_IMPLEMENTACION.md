@@ -11,6 +11,7 @@ un rediseño ni sustituye la pauta del curso.
 | CRUD backend en SQL | Ejemplares: crear, listar, editar y baja lógica | Smoke test aprobado, incluidos errores 409; falta evidencia para video |
 | CRUD backend en NoSQL | Contenidos, reseñas y colecciones existentes | CRUD real de contenidos aprobado; falta evidencia para video |
 | Registro y autenticación | Socios SQL, JWT contrastado con SQL, cookies HttpOnly | Registro, login y refresh aprobados en backend; proxy Vercel responde correctamente |
+| Mantenedor de cuentas RF03 | POST `/admin/users`, alta desde UI, roles y baja lógica | 34 tests; alta administrativa real API/UI, duplicados y protección de la propia cuenta admin aprobados |
 | Inventario/stock | Ejemplares y disponibilidad, bloqueo en PostgreSQL | CRUD visual aprobado; dos solicitudes simultáneas del mismo socio: un 201 y un 409 |
 | Préstamos | Solicitud, límite por socio, devolución e historial | API real y recorrido UI de solicitud y devolución aprobados |
 | Notificaciones | Creación/devolución, lista y marcas de lectura | API aprobada; campana UI mostró los dos eventos de préstamo/devolución |
@@ -75,6 +76,16 @@ todos los intercalados de diferentes usuarios.
 
 Informe incremental: [INFORME_ENTREGA_3.md](INFORME_ENTREGA_3.md), con requerimientos,
 diagramas, modelos, documentación de API y pendientes explícitos.
+
+## Cierre documental (video separado)
+
+- PDF y DOCX: `Grupo17-Lector-Entrega3.pdf` y `Grupo17-Lector-Entrega3.docx`.
+- Presentación: `Grupo17-Lector-Entrega3.pptx`, 17 diapositivas.
+- Ocho diagramas renderizados en `figuras/` y fuentes Mermaid dentro del informe.
+- Generación reproducible: `generar_entregables.py` y `requirements-docs.txt`.
+- Reservas, sanciones y avisos programados se excluyen de los cinco RF originales;
+  el adaptador R2 permanece opcional y no activado. No se prometen como funciones.
+- El video queda expresamente pendiente por decisión del usuario.
 
 ## Rúbrica revisada
 

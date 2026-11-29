@@ -3,7 +3,8 @@
 **Grupo 17 · ICI-324**  
 **Estado:** implementación principal desplegada y probada, con monitoreo
 UptimeRobot operativo según captura del titular y comprobación directa de la API.
-Quedan la presentación final, el video y la revisión del alcance original.
+Documentación y presentación acompañan este informe. El video se trabajará
+por separado, por decisión del usuario; no se incluye en este cierre técnico.
 
 ## 1. Introducción y continuidad
 
@@ -60,6 +61,21 @@ E3 identifican la ampliación sin renumerarlos.
 | E3-F07 | Consultar y marcar notificaciones | `/notifications/*`, pantalla y campana; eventos de préstamo/devolución |
 | E3-F08 | Gestionar roles y deshabilitar cuentas | `/admin/users`; cada petición autentica y consulta el estado SQL |
 | E3-F09 | Demostrar consultas en ambos motores | Diez consultas Mongo y seis SQL; catálogo documentado y SQL ejecutado en Neon |
+
+### 2.1 Continuidad de los cinco RF originales
+
+| RF original | Cierre de Entrega 3 |
+|---|---|
+| RF01: búsqueda y filtros | Catálogo y búsqueda Mongo paginados; filtros opcionales para permitir explorar sin seleccionar todos los campos |
+| RF02: colecciones | Biblioteca por socio, unicidad usuario/contenido, guardar/quitar y recomendaciones |
+| RF03: mantenedor de cuentas | Alta desde panel admin y POST `/admin/users`, listado, cambios de rol/estado y baja lógica; protección de la propia cuenta admin |
+| RF04: catálogo | Crear, leer y editar; archivo lógico por PATCH `status=archived`; DELETE conserva el borrado físico de Entrega 2 |
+| RF05: autenticación/RBAC | Argon2, cookies HttpOnly, validación JWT y consulta de rol/estado vigente en PostgreSQL |
+
+Reservas y sanciones no forman parte de estos cinco RF. Se excluyen del alcance
+entregado y no se anuncian como operaciones disponibles. Los cambios de criterio
+respecto a filtros obligatorios y borrado físico se explicitan, en vez de afirmar
+que la implementación replica exactamente las reglas de la propuesta inicial.
 
 | Código | Requerimiento no funcional | Criterio comprobable / límite |
 |---|---|---|
@@ -404,7 +420,7 @@ Swagger: <https://lector-api-k2ak.onrender.com/docs>
 ReDoc: <https://lector-api-k2ak.onrender.com/redoc>  
 Frontend: <https://frontend-nine-nu-92.vercel.app>
 
-OpenAPI consultado durante la verificación: **56 operaciones sobre 45 rutas**,
+OpenAPI final: **57 operaciones sobre 45 rutas**,
 incluyendo `/health` y `/ready`. El inventario exacto se obtiene del esquema
 vivo, no de los conteos anteriores de Entrega 2.
 
@@ -419,11 +435,12 @@ vivo, no de los conteos anteriores de Entrega 2.
 | Préstamos | GET `/loans/me`; POST `/loans`; POST `/loans/{id}/return`; GET disponibilidad |
 | Notificaciones | GET lista/contador; PATCH lectura individual/todas |
 | Inventario admin | GET/POST `/admin/inventory`; PATCH/DELETE `/admin/inventory/{id}` |
-| Administración | Dashboard; usuarios GET/PATCH; contenidos GET; préstamos GET/PATCH |
+| Administración | Dashboard; usuarios GET/POST/PATCH; contenidos GET; préstamos GET/PATCH |
 | Consultas | GET `/queries`, `/queries/sql` y `/queries/sql/{name}` |
 
-No existe `POST /admin/users` en esta versión. El contrato inicial era una
-propuesta; la creación efectiva de cuentas se realiza por `/auth/register`.
+`POST /admin/users` crea una cuenta lectora con autorización administrativa.
+El rol puede modificarse después mediante el mantenedor existente. El registro
+público `/auth/register` nunca acepta un rol administrativo enviado por el cliente.
 
 ### 8.2 Autenticación y autorización
 
@@ -529,11 +546,12 @@ se vinculan mediante `text()` y parámetros; no admiten SQL arbitrario.
 | Sin campana funcional | Eventos de préstamo/devolución, contador, lista y lectura |
 | Comunicación entre dominios dependiente de cookies de terceros | Proxy mismo origen en Vercel y API relativa fijada durante el build |
 | Inventario inicialmente sin edición | Selector de catálogo, edición, paginación y errores/reintentos |
-| Conteos de API de informes previos | OpenAPI vivo: 56 operaciones / 45 rutas en esta verificación |
+| Panel de cuentas inicialmente sin alta | Creación de cuentas lectoras con permiso admin y prueba de duplicados/permisos |
+| Conteos de API de informes previos | OpenAPI final: 57 operaciones / 45 rutas |
 
 ## 10. Verificación y resultados
 
-Pruebas locales: **33 aprobadas**, Ruff sin errores. Frontend: TypeScript/Vite
+Pruebas locales: **34 aprobadas**, Ruff sin errores. Frontend: TypeScript/Vite
 compila y ESLint sin errores. Vite advierte sobre tamaño de bundles; no es un
 error de compilación y queda como mejora de rendimiento.
 
@@ -559,6 +577,10 @@ campana con dos avisos y baja posterior del ejemplar, cuyo estado final es
 El smoke test elimina únicamente el contenido creado por él y deshabilita su
 cuenta/ejemplar de demostración. El historial SQL se conserva por diseño.
 
+El alta administrativa también se verificó desde el formulario publicado: cuenta
+lectora creada, contraseña oculta y campo limpiado tras el éxito. Se deshabilitó
+únicamente esa cuenta de verificación; no se modificaron cuentas existentes.
+
 ## 11. Git y participación
 
 Backend y frontend se mantienen en repositorios separados de la organización
@@ -571,7 +593,7 @@ Las integraciones usan merge commits y no reescriben autores, fechas o historial
 de `main`. Los cambios previos no relacionados del README y la presentación
 eliminada de Entrega 2 se mantienen fuera de estas integraciones.
 
-## 12. Pendientes explícitos para cerrar la entrega
+## 12. Cierre técnico y límites de entrega
 
 El servicio cloud adicional elegido, UptimeRobot, ya fue verificado: el titular
 aportó capturas de configuración, incidente y recuperación a UP. Se corrigió
@@ -579,14 +601,14 @@ HTTP 405 agregando HEAD a los probes; GET y HEAD de `/ready` responden 200 en
 producción. Los detalles y límites de esta evidencia están en `MONITOREO.md`.
 R2 no se activó y no debe presentarse como almacenamiento externo desplegado.
 
-Pendientes:
-1. **Reservas/sanciones/vencimientos:** confirmar si la pauta y los objetivos
-   originales exigen estas propuestas; no presentarlas como implementadas.
-2. **Presentación:** incorporar los modelos y secuencias de este informe, y revisar
-   que los diagramas se rendericen y puedan leerse en el formato entregado.
+1. **Reservas/sanciones/vencimientos:** fuera de los cinco RF originales y de este
+   cierre. La tabla de reserva y el adaptador R2 no son capacidades operativas.
+2. **Documentación y presentación:** fuentes y formatos entregables en esta carpeta,
+   con diagramas renderizados y un generador reproducible. Revisar los nombres
+   y enlaces antes de subirlos al aula.
 3. **Video:** pendiente por decisión del usuario. Duración 10–15 minutos, todos
    participan, CRUD real SQL y NoSQL sin cortes dentro de cada operación,
    enlaces públicos y demostración de Git y frontend.
 
-El funcionamiento principal está desplegado; estos pendientes impiden afirmar
-que el conjunto completo de la Entrega 3 ya está finalizado.
+El cierre técnico excluye expresamente el video. La nota y la aceptación final
+corresponden al docente; no se presenta como aprobado un entregable no evaluado.
