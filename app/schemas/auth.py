@@ -16,15 +16,14 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=128)
 
 
-class TokenResponse(BaseModel):
-    access_token: str
-    refresh_token: str
-    token_type: str = "bearer"  # noqa: S105
+class LoginResponse(BaseModel):
+    """El navegador recibe solo el usuario; los tokens viajan en cookies HttpOnly."""
+
     user: UserPublic
 
 
 class RefreshRequest(BaseModel):
-    refresh_token: str
+    refresh_token: str | None = None
 
 
 class LogoutRequest(BaseModel):
