@@ -9,6 +9,15 @@ python-multipart>=0.0.20
 slowapi>=0.1.9
 email-validator>=2.2
 
+# PostgreSQL / SQLite
+SQLAlchemy[asyncio]>=2.0.36
+asyncpg>=0.30
+aiosqlite>=0.20
+alembic>=1.14
+
+# Cloudflare R2 (API compatible con S3)
+boto3>=1.35
+
 # Desarrollo / tests / seed
 pytest>=8.3
 pytest-asyncio>=0.25
