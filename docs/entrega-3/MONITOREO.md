@@ -6,14 +6,20 @@ El usuario eligió UptimeRobot gratuito como servicio adicional, en lugar de
 activar una suscripción R2 que puede cobrar excedentes. Los archivos permanecen
 en GridFS. El adaptador R2 queda disponible, pero no se presenta como desplegado.
 
-**Estado actual: pendiente de acceso a la cuenta y creación del monitor.**
-Este documento es una configuración prevista, no evidencia de un monitor activo.
+**Estado actual: monitor creado por el titular, intervalo de 5 minutos y alerta
+por correo configurados; recuperación a UP pendiente de verificar.**
+Las capturas aportadas muestran un incidente HTTP 405. Se reprodujo que
+`GET /ready` responde 200 y `HEAD /ready` responde 405 en la versión anterior.
+Se agregó compatibilidad HEAD en `/ready` y `/health`, ejecutando las mismas
+comprobaciones que GET. No se considera recuperado hasta observar el chequeo
+posterior del proveedor.
 
 ## Configuración prevista
 
 | Campo | Valor |
 |---|---|
 | Tipo | HTTP(S) |
+| Métodos admitidos por la corrección | GET y HEAD |
 | Nombre | Lector+ Entrega 3 — API y ambas BD |
 | URL | `https://lector-api-k2ak.onrender.com/ready` |
 | Resultado esperado | HTTP 200 y JSON con `status: ready`, `mongodb` y `sql: postgresql` |

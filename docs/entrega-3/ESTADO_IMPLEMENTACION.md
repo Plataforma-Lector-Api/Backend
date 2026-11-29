@@ -15,7 +15,7 @@ un rediseño ni sustituye la pauta del curso.
 | Préstamos | Solicitud, límite por socio, devolución e historial | API real y recorrido UI de solicitud y devolución aprobados |
 | Notificaciones | Creación/devolución, lista y marcas de lectura | API aprobada; campana UI mostró los dos eventos de préstamo/devolución |
 | Consultas SQL | Seis consultas con parámetros enlazados | Las seis consultas aprobaron con PostgreSQL real |
-| Servicio cloud adicional | UptimeRobot gratuito elegido por el usuario para monitorizar `/ready` | Pendiente iniciar sesión, crear monitor y verificar primer chequeo; R2 no se activará |
+| Servicio cloud adicional | Monitor UptimeRobot creado, chequeo cada 5 minutos y correo configurado | Incidente 405 reproducido con HEAD; corrección GET/HEAD probada localmente, recuperación UP pendiente |
 | Despliegue completo | Render + Vercel + Atlas + Neon | Backend, proxy y recorrido UI verificados; servicio adicional pendiente |
 | Git y aportes | Aportes de Byron integrados por PR #2; cinco commits backend y PR #3 integrados | Historial conservado sin alterar autores; integración frontend en PR #3 y #4 |
 | Video | Se mantiene pendiente por decisión del usuario | 10–15 min, CRUD real sin cortes y participación de todos |

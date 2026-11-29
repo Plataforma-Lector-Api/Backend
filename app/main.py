@@ -236,11 +236,13 @@ async def root():
     }
 
 
+@app.head("/health", include_in_schema=False)
 @app.get("/health", tags=["Health"], summary="Liveness probe")
 async def health():
     return {"status": "ok", "environment": settings.env}
 
 
+@app.head("/ready", include_in_schema=False)
 @app.get("/ready", tags=["Health"], summary="Readiness probe (MongoDB + SQL)")
 async def ready(db=Depends(get_db)):
     await db.command("ping")
