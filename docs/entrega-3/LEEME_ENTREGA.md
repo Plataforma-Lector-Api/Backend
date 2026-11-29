@@ -6,12 +6,14 @@
 2. **Presentación:** [Grupo17-Lector-Entrega3.pptx](Grupo17-Lector-Entrega3.pptx).
 3. **Editable:** [Grupo17-Lector-Entrega3.docx](Grupo17-Lector-Entrega3.docx).
 4. **Fuentes:** [informe Markdown](INFORME_ENTREGA_3.md) y ocho diagramas en `figuras/`.
+5. **Guion de grabación:** [GUION_VIDEO_ENTREGA_3.md](GUION_VIDEO_ENTREGA_3.md).
 
 Para ver las diapositivas sin PowerPoint:
 [presentación PDF](Grupo17-Lector-Entrega3-Presentacion.pdf).
 
-El video no está incluido: se trabajará después, por acuerdo del usuario.
-No se ha subido ningún archivo al aula ni se afirma una calificación académica.
+El video todavía no está grabado; ya hay un guion de 12:50 basado en la
+rúbrica `Rubrica_Entrega_3_Video.xlsx`. No se ha subido ningún archivo al aula
+ni se afirma una calificación académica.
 
 ## Sistema publicado
 
