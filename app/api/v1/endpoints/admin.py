@@ -12,10 +12,12 @@ from app.core.exceptions import AppError
 from app.core.postgres import get_sql_session
 from app.models import RefreshToken, Socio
 from app.repositories.users import UserRepository
+from app.schemas.auth import RegisterRequest
 from app.schemas.common import Page
 from app.schemas.content import ContentPublic
 from app.schemas.stats import DashboardResponse
 from app.schemas.user import AdminUserUpdate, UserPublic
+from app.services.auth import AuthService
 from app.services.contents import ContentService
 from app.services.stats import StatsService
 from app.utils.pagination import page_meta
@@ -76,6 +78,18 @@ async def list_users(
     }
 
 
+@router.post(
+    "/users", response_model=UserPublic, status_code=201, summary="Crear cuenta lectora (admin)"
+)
+async def create_user(
+    payload: RegisterRequest,
+    admin=Depends(require_admin),  # noqa: ARG001
+    session: AsyncSession = Depends(get_sql_session),
+    db=Depends(get_db),
+):
+    return await AuthService(session, db).register(payload)
+
+
 @router.patch(
     "/users/{user_id}",
     response_model=UserPublic,
@@ -84,7 +98,7 @@ async def list_users(
 async def update_user(
     user_id: str,
     payload: AdminUserUpdate,
-    admin=Depends(require_admin),  # noqa: ARG001
+    admin=Depends(require_admin),
     session: AsyncSession = Depends(get_sql_session),
     db=Depends(get_db),
 ):
@@ -93,6 +107,10 @@ async def update_user(
         raise AppError(404, "USER_NOT_FOUND", "El usuario no existe")
 
     data = payload.model_dump(exclude_unset=True)
+    if user_id == user_id_of(admin) and (
+        data.get("status") == "disabled" or data.get("role") == "reader"
+    ):
+        raise AppError(409, "SELF_ADMIN_CHANGE", "No puedes desactivar tu propia administración")
     now = datetime.now(UTC)
     if data.get("role") is not None:
         socio.rol = data["role"]
