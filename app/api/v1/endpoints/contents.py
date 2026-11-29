@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from urllib.parse import quote
+
 from fastapi import APIRouter, Depends, File, Query, UploadFile
 from fastapi.responses import StreamingResponse
 
@@ -258,20 +260,24 @@ async def download_content_file(
     user=Depends(get_current_user),  # noqa: ARG001
     db=Depends(get_db),
 ):
-    stream, filename, content_type = await FileService(db).get_download(content_id)
+    service = FileService(db)
+    stream, filename, content_type = await service.get_download(content_id)
 
     async def iterator():
-        while True:
-            chunk = await stream.read(64 * 1024)
-            if not chunk:
-                break
-            yield chunk
+        try:
+            while True:
+                chunk = await stream.read(64 * 1024)
+                if not chunk:
+                    break
+                yield chunk
+        finally:
+            await stream.close()
 
     return StreamingResponse(
         iterator(),
         media_type=content_type,
         headers={
-            "Content-Disposition": f'inline; filename="{filename}"',
+            "Content-Disposition": f"inline; filename*=UTF-8''{quote(filename, safe='')}",
             "X-Content-Type-Options": "nosniff",
         },
     )

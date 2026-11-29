@@ -14,7 +14,7 @@ async def decorate_content(
     if document is None:
         return None
     item = serialize_doc(document)
-    item["has_file"] = item.get("file_id") is not None
+    item["has_file"] = bool(item.get("file_id") or item.get("r2_key"))
     item["file_type"] = item.get("file_type") or ("pdf" if item["has_file"] else None)
     item["is_saved"] = (
         await collections.exists(user_id, item["id"]) if user_id is not None else False
@@ -31,7 +31,7 @@ async def decorate_many(
     result: list[dict[str, Any]] = []
     for document in documents:
         item = serialize_doc(document)
-        item["has_file"] = item.get("file_id") is not None
+        item["has_file"] = bool(item.get("file_id") or item.get("r2_key"))
         item["file_type"] = item.get("file_type") or ("pdf" if item["has_file"] else None)
         item["is_saved"] = item["id"] in saved_ids
         result.append(item)

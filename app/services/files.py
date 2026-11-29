@@ -2,9 +2,10 @@ from __future__ import annotations
 
 import io
 import zipfile
+from datetime import UTC, datetime
 from typing import Any
+from uuid import uuid4
 
-from bson import ObjectId
 from gridfs import AsyncGridFSBucket
 from pymongo.asynchronous.database import AsyncDatabase
 
@@ -12,6 +13,7 @@ from app.core.config import settings
 from app.core.exceptions import AppError
 from app.repositories.contents import ContentRepository
 from app.schemas.content import FileType
+from app.services.r2 import R2Storage
 from app.utils.serializers import to_object_id
 
 EPUB_MIMETYPE = b"application/epub+zip"
@@ -83,6 +85,7 @@ class FileService:
         self.db = db
         self.bucket = AsyncGridFSBucket(db, bucket_name="pdfs")
         self.contents = ContentRepository(db)
+        self.r2 = R2Storage()
 
     async def upload(
         self,
@@ -92,7 +95,7 @@ class FileService:
         filename: str,
         content_type: str | None,  # noqa: ARG002
         data: bytes,
-    ) -> ObjectId:
+    ) -> str:
         content = await self.contents.find_by_id(content_id)
         if content is None:
             raise AppError(404, "CONTENT_NOT_FOUND", "El contenido no existe")
@@ -111,11 +114,26 @@ class FileService:
                 f"El {FILE_LABELS[file_type]} supera el límite de {max_mb} MB",
             )
 
-        if content.get("file_id"):
-            try:
-                await self.bucket.delete(content["file_id"])
-            except Exception:
-                pass
+        now = datetime.now(UTC)
+        mime = FILE_CONTENT_TYPES[file_type]
+
+        if self.r2.enabled:
+            key = f"contents/{content_id}/{uuid4().hex}{FILE_EXTENSIONS[file_type]}"
+            await self.r2.upload(key=key, data=data, content_type=mime)
+            await self.contents.update(
+                content_id,
+                {
+                    "file_id": None,
+                    "r2_key": key,
+                    "file_type": file_type,
+                    "file_name": filename,
+                    "file_size": len(data),
+                    "content_type": mime,
+                    "file_updated_at": now,
+                },
+            )
+            await self._delete_existing(content)
+            return key
 
         file_id = await self.bucket.upload_from_stream(
             filename,
@@ -124,18 +142,48 @@ class FileService:
                 "content_id": to_object_id(content_id),
                 "uploaded_by": to_object_id(user_id),
                 "file_type": file_type,
-                "content_type": FILE_CONTENT_TYPES[file_type],
+                "content_type": mime,
                 "size": len(data),
             },
         )
         await self.contents.update(
             content_id,
-            {"file_id": file_id, "file_type": file_type},
+            {
+                "file_id": file_id,
+                "r2_key": None,
+                "file_type": file_type,
+                "file_name": filename,
+                "file_size": len(data),
+                "content_type": mime,
+                "file_updated_at": now,
+            },
         )
-        return file_id
+        await self._delete_existing(content)
+        return str(file_id)
+
+    async def get_download_url(self, content_id: str) -> str | None:
+        content = await self.contents.find_by_id(content_id)
+        if content is None:
+            raise AppError(404, "CONTENT_NOT_FOUND", "El contenido no existe")
+        key = content.get("r2_key")
+        if key and self.r2.enabled:
+            return self.r2.public_or_presigned_url(str(key))
+        return None
 
     async def get_download(self, content_id: str) -> tuple[Any, str, str]:
         content = await self.contents.find_by_id(content_id)
+        if content and content.get("r2_key"):
+            if not self.r2.enabled:
+                raise AppError(
+                    503, "STORAGE_UNAVAILABLE", "El almacenamiento R2 no está configurado"
+                )
+            stream = await self.r2.open_download(str(content["r2_key"]))
+            file_type = self._resolve_file_type(content, None)
+            return (
+                stream,
+                content.get("file_name") or f"documento{FILE_EXTENSIONS[file_type]}",
+                FILE_CONTENT_TYPES[file_type],
+            )
         if content is None or not content.get("file_id"):
             raise AppError(404, "FILE_NOT_FOUND", "Este contenido no tiene un archivo asociado")
 
@@ -143,45 +191,82 @@ class FileService:
         stream = await self.bucket.open_download_stream(content["file_id"])
         file_type = self._resolve_file_type(content, file_document)
         default_name = f"documento{FILE_EXTENSIONS[file_type]}"
-        filename = (
-            file_document.get("filename", default_name)
-            if file_document
-            else default_name
+        filename = content.get("file_name") or (
+            file_document.get("filename", default_name) if file_document else default_name
         )
         content_type = self._resolve_content_type(file_document, file_type)
         return stream, filename, content_type
 
     async def get_metadata(self, content_id: str) -> dict[str, Any]:
         content = await self.contents.find_by_id(content_id)
-        if content is None or not content.get("file_id"):
+        if content is None:
+            raise AppError(404, "CONTENT_NOT_FOUND", "El contenido no existe")
+
+        key = content.get("r2_key")
+        file_type = self._resolve_file_type(content, None)
+        if key:
+            return {
+                "id": str(key),
+                "filename": content.get("file_name") or f"documento{FILE_EXTENSIONS[file_type]}",
+                "content_type": content.get("content_type") or FILE_CONTENT_TYPES[file_type],
+                "file_type": file_type,
+                "size": int(content.get("file_size") or 0),
+                "upload_date": content.get("file_updated_at") or content.get("updated_at"),
+            }
+
+        if not content.get("file_id"):
             raise AppError(404, "FILE_NOT_FOUND", "Este contenido no tiene un archivo asociado")
 
         file_document = await self.db["pdfs.files"].find_one({"_id": content["file_id"]})
         if file_document is None:
             raise AppError(404, "FILE_NOT_FOUND", "El archivo no existe en GridFS")
 
-        file_type = self._resolve_file_type(content, file_document)
         return {
             "id": str(file_document["_id"]),
-            "filename": file_document.get(
-                "filename",
-                f"documento{FILE_EXTENSIONS[file_type]}",
-            ),
+            "filename": content.get("file_name")
+            or file_document.get("filename", f"documento{FILE_EXTENSIONS[file_type]}"),
             "content_type": self._resolve_content_type(file_document, file_type),
             "file_type": file_type,
-            "size": file_document.get("length", 0),
+            "size": int(content.get("file_size") or file_document.get("length", 0)),
             "upload_date": file_document.get("uploadDate"),
         }
 
     async def delete(self, content_id: str) -> FileType:
         content = await self.contents.find_by_id(content_id)
-        if content is None or not content.get("file_id"):
+        if content is None:
+            raise AppError(404, "CONTENT_NOT_FOUND", "El contenido no existe")
+        if not content.get("file_id") and not content.get("r2_key"):
             raise AppError(404, "FILE_NOT_FOUND", "Este contenido no tiene un archivo asociado")
 
         file_type = self._resolve_file_type(content, None)
-        await self.bucket.delete(content["file_id"])
-        await self.contents.update(content_id, {"file_id": None, "file_type": None})
+        await self._delete_existing(content)
+        await self.contents.update(
+            content_id,
+            {
+                "file_id": None,
+                "r2_key": None,
+                "file_type": None,
+                "file_name": None,
+                "file_size": None,
+                "content_type": None,
+                "file_updated_at": None,
+            },
+        )
         return file_type
+
+    async def _delete_existing(self, content: dict[str, Any]) -> None:
+        key = content.get("r2_key")
+        if key:
+            try:
+                await self.r2.delete(str(key))
+            except Exception:
+                pass
+        file_id = content.get("file_id")
+        if file_id:
+            try:
+                await self.bucket.delete(file_id)
+            except Exception:
+                pass
 
     @staticmethod
     def _resolve_file_type(
