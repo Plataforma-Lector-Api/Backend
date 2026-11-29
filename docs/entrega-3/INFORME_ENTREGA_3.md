@@ -1,9 +1,9 @@
 # Lector+ — Informe incremental de Entrega 3
 
 **Grupo 17 · ICI-324**  
-**Estado:** implementación principal desplegada y probada; cierre pendiente de
-configurar el monitoreo UptimeRobot elegido por el usuario y del video. Este
-informe no declara esos puntos cumplidos.
+**Estado:** implementación principal desplegada y probada, con monitoreo
+UptimeRobot operativo según captura del titular y comprobación directa de la API.
+Quedan la presentación final, el video y la revisión del alcance original.
 
 ## 1. Introducción y continuidad
 
@@ -30,7 +30,7 @@ consumen desde el frontend existente.
 | Archivos activos | GridFS, react-pdf y epubjs | Conserva los PDF/EPUB anteriores y su lectura autenticada |
 | Archivos propuestos | Cloudflare R2 mediante boto3 | Adaptador implementado; servicio todavía no activado por su suscripción |
 | Despliegue | Render y Vercel | Conserva los dominios existentes y agrega proxy de API del mismo origen |
-| Monitoreo elegido | UptimeRobot gratuito | Comprobar disponibilidad de la API y ambas bases mediante `/ready`; configuración pendiente |
+| Monitoreo | UptimeRobot gratuito | Monitor `/ready` cada 5 minutos, correo configurado y estado UP observado en captura del titular |
 
 ### 1.2 Alcance real
 
@@ -573,15 +573,18 @@ eliminada de Entrega 2 se mantienen fuera de estas integraciones.
 
 ## 12. Pendientes explícitos para cerrar la entrega
 
-1. **Servicio cloud adicional:** configurar y verificar UptimeRobot gratuito,
-   elegido por el usuario. El adaptador R2 y los tests simulados no equivalen a
-   un bucket activo; R2 no se activará como parte de esta decisión. La evidencia
-   debe mostrar el monitor real y el primer chequeo, no solo este plan.
-2. **Reservas/sanciones/vencimientos:** confirmar si la pauta y los objetivos
+El servicio cloud adicional elegido, UptimeRobot, ya fue verificado: el titular
+aportó capturas de configuración, incidente y recuperación a UP. Se corrigió
+HTTP 405 agregando HEAD a los probes; GET y HEAD de `/ready` responden 200 en
+producción. Los detalles y límites de esta evidencia están en `MONITOREO.md`.
+R2 no se activó y no debe presentarse como almacenamiento externo desplegado.
+
+Pendientes:
+1. **Reservas/sanciones/vencimientos:** confirmar si la pauta y los objetivos
    originales exigen estas propuestas; no presentarlas como implementadas.
-3. **Presentación:** incorporar los modelos y secuencias de este informe, y revisar
+2. **Presentación:** incorporar los modelos y secuencias de este informe, y revisar
    que los diagramas se rendericen y puedan leerse en el formato entregado.
-4. **Video:** pendiente por decisión del usuario. Duración 10–15 minutos, todos
+3. **Video:** pendiente por decisión del usuario. Duración 10–15 minutos, todos
    participan, CRUD real SQL y NoSQL sin cortes dentro de cada operación,
    enlaces públicos y demostración de Git y frontend.
 
