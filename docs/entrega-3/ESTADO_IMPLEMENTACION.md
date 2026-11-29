@@ -15,8 +15,8 @@ un rediseño ni sustituye la pauta del curso.
 | Préstamos | Solicitud, límite por socio, devolución e historial | API real y recorrido UI de solicitud y devolución aprobados |
 | Notificaciones | Creación/devolución, lista y marcas de lectura | API aprobada; campana UI mostró los dos eventos de préstamo/devolución |
 | Consultas SQL | Seis consultas con parámetros enlazados | Las seis consultas aprobaron con PostgreSQL real |
-| Servicio cloud adicional | Monitor UptimeRobot creado, chequeo cada 5 minutos y correo configurado | Incidente 405 reproducido con HEAD; corrección GET/HEAD probada localmente, recuperación UP pendiente |
-| Despliegue completo | Render + Vercel + Atlas + Neon | Backend, proxy y recorrido UI verificados; servicio adicional pendiente |
+| Servicio cloud adicional | UptimeRobot: chequeo cada 5 minutos y correo configurado | Captura del titular confirma UP; GET y HEAD de `/ready` responden 200 en producción |
+| Despliegue completo | Render + Vercel + Atlas + Neon + UptimeRobot | Backend, proxy, recorrido UI y monitoreo verificados |
 | Git y aportes | Aportes de Byron integrados por PR #2; cinco commits backend y PR #3 integrados | Historial conservado sin alterar autores; integración frontend en PR #3 y #4 |
 | Video | Se mantiene pendiente por decisión del usuario | 10–15 min, CRUD real sin cortes y participación de todos |
 
@@ -42,7 +42,7 @@ un rediseño ni sustituye la pauta del curso.
   `VITE_API_URL=/api/v1`. No guardar secretos en variables `VITE_*`.
 - R2: no se activó la suscripción; no debe marcarse como integrado en producción.
 - Servicio adicional elegido: UptimeRobot gratuito, sin sustituir GridFS.
-  Configuración pendiente de acceso a la cuenta; ver [MONITOREO.md](MONITOREO.md).
+  Estado UP confirmado por captura del titular; ver [MONITOREO.md](MONITOREO.md).
 
 ## Evidencia reproducible de API en producción
 

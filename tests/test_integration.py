@@ -398,3 +398,19 @@ async def test_registration_and_gridfs_file(client: AsyncClient) -> None:
     assert uploaded.status_code == 200, uploaded.text
     downloaded = await client.get(f"/api/v1/contents/{content_id}/file")
     assert downloaded.content == data
+
+
+async def test_admin_create_user_and_self_protection(client: AsyncClient) -> None:
+    await login(client, "reader@test.com", "Reader123!")
+    body = {"name": "Cuenta creada", "email": "creada@test.com", "password": "Password123!"}
+    assert (await client.post("/api/v1/admin/users", json=body)).status_code == 403
+    await login(client, "admin@test.com", "Admin123!")
+    admin_id = (await client.get("/api/v1/auth/me")).json()["id"]
+    created = await client.post("/api/v1/admin/users", json=body)
+    assert created.status_code == 201, created.text
+    assert created.json()["role"] == "reader"
+    assert "password_hash" not in created.json()
+    assert (await client.post("/api/v1/admin/users", json=body)).status_code == 409
+    for change in ({"status": "disabled"}, {"role": "reader"}):
+        response = await client.patch(f"/api/v1/admin/users/{admin_id}", json=change)
+        assert response.status_code == 409
