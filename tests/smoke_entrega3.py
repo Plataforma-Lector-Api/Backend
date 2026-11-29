@@ -43,6 +43,24 @@ def main(base: str) -> None:
         assert set(auth) == {"user"}
         assert admin.cookies.get("lector_access")
         print("OK login SQL, respuesta sin tokens")
+        account = {
+            "name": "Alta administrativa demo",
+            "email": f"alta-e3-{prefix}@example.com",
+            "password": secrets.token_urlsafe(24),
+        }
+        created = check(admin.post("/api/v1/admin/users", json=account), 201)
+        try:
+            assert created["role"] == "reader" and "password_hash" not in created
+            check(admin.post("/api/v1/admin/users", json=account), 409)
+            check(
+                admin.patch(
+                    f"/api/v1/admin/users/{auth['user']['id']}", json={"status": "disabled"}
+                ),
+                409,
+            )
+        finally:
+            check(admin.patch(f"/api/v1/admin/users/{created['id']}", json={"status": "disabled"}))
+        print("OK alta administrativa, duplicado y proteccion de cuenta propia")
         content = check(
             admin.post(
                 "/api/v1/contents",

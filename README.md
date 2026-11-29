@@ -1,5 +1,85 @@
 # Lector+ API
 
+## Entrega 3 — configuración actual
+
+La versión desplegada usa **PostgreSQL/Neon + MongoDB Atlas**, con monitoreo
+UptimeRobot. GET y HEAD de `/ready` responden 200 y comprueban ambas bases.
+Las secciones de Entrega 2 que siguen se conservan como referencia histórica.
+
+Entregables: [informe PDF](docs/entrega-3/Grupo17-Lector-Entrega3.pdf),
+[informe editable](docs/entrega-3/Grupo17-Lector-Entrega3.docx),
+[presentación](docs/entrega-3/Grupo17-Lector-Entrega3.pptx) y
+[fuente con evidencia](docs/entrega-3/INFORME_ENTREGA_3.md).
+El video se realizará por separado.
+
+- **PostgreSQL/Neon:** `socios`, `refresh_tokens`, `ejemplares`, `prestamos`,
+  `reservas` y `notificaciones`. SQLAlchemy usa consultas enlazadas; el catálogo
+  de consultas SQL usa parámetros `:nombre`, nunca SQL recibido del cliente.
+- **MongoDB:** catálogo, reseñas, colecciones y progreso. El espejo de usuarios
+  conserva los IDs históricos. Al iniciar, se importan a SQL solo las cuentas
+  que todavía no existen; nunca se sobrescriben roles o contraseñas de SQL.
+- **Autenticación:** login y refresh devuelven solo `{ user }`; los tokens van
+  en cookies HttpOnly. Cada petición autenticada consulta el usuario y su estado
+  en SQL. El frontend usa `credentials: 'include'`, sin tokens en localStorage.
+- **Archivos:** Cloudflare R2 cuando está configurado; GridFS para archivos
+  existentes y como alternativa local.
+- **Servicio cloud adicional activo:** UptimeRobot, cada 5 minutos sobre `/ready`,
+  con estado UP verificado. R2 no está activado; se conserva como adaptador opcional.
+
+### Inicio local
+
+1. Instalar `requirements.txt` y copiar `.env.example` a `.env`.
+2. Con Docker: `docker compose up --build` (MongoDB + PostgreSQL + API).
+3. Sin PostgreSQL, solo para desarrollo/pruebas:
+   `DATABASE_URL=sqlite+aiosqlite:///./lector_dev.db` y MongoDB local.
+4. Iniciar con `uvicorn app.main:app --reload`. El esquema se crea con
+   `AUTO_CREATE_SQL=true`; no hay migraciones Alembic versionadas todavía.
+5. Para datos demo, ejecutar `python -m app.scripts.seed --keep` y reiniciar la
+   API para importar las cuentas a SQL. El seed de Entrega 2 modifica MongoDB,
+   no reemplaza las cuentas relacionales existentes.
+
+### Despliegue Render + Neon + R2
+
+- Configurar `DATABASE_URL` con la conexión Neon. Se aceptan
+  `postgresql://...?...sslmode=require` y `postgresql+asyncpg://...`.
+  **Producción rechaza SQLite.**
+- Conservar `MONGO_URI`, `MONGO_DB` y un `JWT_SECRET` privado.
+- Configurar `CORS_ORIGINS` con el origen exacto del frontend,
+  `COOKIE_SECURE=true` y `COOKIE_SAMESITE=none` para dominios distintos.
+  Las mutaciones rechazan los encabezados Origin no autorizados.
+- Configurar `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` y
+  `R2_BUCKET`. Las claves deben permanecer solo en Render, nunca en Git ni
+  variables `VITE_*`. La API transmite los archivos desde R2: el bucket puede
+  permanecer privado y el lector no requiere CORS de R2.
+- Las cookies entre Vercel y Render son de terceros y algunos navegadores las
+  bloquean. Para un despliegue estable se recomienda frontend y API bajo el
+  mismo dominio registrable o un proxy de API del frontend. El frontend incluye
+  ese proxy en `vercel.json`; usar `VITE_API_URL=/api/v1` en Vercel (eliminar o
+  reemplazar cualquier valor anterior que apunte directamente a Render).
+- `/health` comprueba el proceso; `/ready` comprueba **ambas bases**.
+  Verificar además registro, login, inventario, préstamo, devolución,
+  notificaciones y subida/lectura de archivos después de desplegar.
+
+### Endpoints nuevos
+
+| Función | Rutas |
+|---|---|
+| Préstamos | `GET /api/v1/loans/me`, `POST /api/v1/loans`, `POST /api/v1/loans/{id}/return` |
+| Disponibilidad | `GET /api/v1/contents/{id}/availability` |
+| Inventario (admin) | `GET/POST /api/v1/admin/inventory`, `PATCH/DELETE /api/v1/admin/inventory/{id}` |
+| Notificaciones | `GET /api/v1/notifications`, `GET /api/v1/notifications/unread-count`, `PATCH /api/v1/notifications/{id}/read`, `PATCH /api/v1/notifications/read-all` |
+| Consultas SQL | `GET /api/v1/queries/sql`, `GET /api/v1/queries/sql/{name}` (ejecución admin) |
+
+Se notifican los préstamos y devoluciones. Las reservas y los avisos programados
+de vencimiento aún no tienen un flujo implementado.
+
+Pruebas: `python -m pytest -q` usa MongoDB local en `lector_plus_test` y SQLite
+en memoria. Esa base Mongo es exclusiva de tests y se limpia durante la ejecución.
+Esto no sustituye las pruebas de concurrencia con PostgreSQL ni las pruebas reales
+con R2. Calidad: `python -m ruff check app tests`.
+
+---
+
 API REST para una plataforma de lectura digital construida con **FastAPI + MongoDB**. Incluye autenticación JWT, catálogo, búsqueda full-text, biblioteca personal, reseñas, progreso de lectura, panel administrativo, almacenamiento de PDFs en **GridFS** y **10 consultas MongoDB** demostrables desde Swagger.
 
 > Repositorio backend del proyecto **Plataforma Lector API**. El frontend vive en un repositorio separado (`Frontend`).
